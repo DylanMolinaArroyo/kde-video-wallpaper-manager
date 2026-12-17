@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Video Wallpaper
+Name=KDE Video Wallpaper Manager
 Comment=Apply a video wallpaper to the desktop, lock screen and login screen
-Exec=video-wallpaper-gui
+Exec=kde-video-wallpaper-manager
 Icon=preferences-desktop-wallpaper
 Categories=Settings;DesktopSettings;Qt;KDE;
 Keywords=wallpaper;video;lock screen;login;sddm;accent;

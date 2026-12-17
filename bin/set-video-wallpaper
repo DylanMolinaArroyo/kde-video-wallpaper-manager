@@ -86,7 +86,18 @@ for (const d of desktops()) {
 # --- accent color -----------------------------------------------------------
 if [[ -n "${ACCENT:-}" ]]; then
   echo "Setting accent color $ACCENT..."
+  # plasma-apply-colorscheme only recolors the current scheme; save the accent
+  # setting too (as System Settings does) so Plasma doesn't revert to the old one
+  if [[ "$ACCENT" =~ ^#?([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$ ]]; then
+    rgb="$((16#${BASH_REMATCH[1]})),$((16#${BASH_REMATCH[2]})),$((16#${BASH_REMATCH[3]}))"
+    kwriteconfig6 --file kdeglobals --group General --key AccentColor "$rgb"
+    kwriteconfig6 --file kdeglobals --group General --key LastUsedCustomAccentColor "$rgb"
+  fi
   plasma-apply-colorscheme --accent-color "$ACCENT" >/dev/null
+  # It announces the change ~7 ms before saving the colors, so apps reload the
+  # old ones; announce it again now that they are saved (PaletteChanged = 0)
+  dbus-send --session --type=signal /KGlobalSettings \
+    org.kde.KGlobalSettings.notifyChange int32:0 int32:0 || true
 fi
 
 # --- login screen (SDDM) ----------------------------------------------------

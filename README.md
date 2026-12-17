@@ -1,4 +1,4 @@
-# KDE Video Wallpaper
+# KDE Video Wallpaper Manager
 
 Set one video as your wallpaper everywhere on KDE Plasma 6, in one click:
 
@@ -7,7 +7,18 @@ Set one video as your wallpaper everywhere on KDE Plasma 6, in one click:
 - **Login screen (SDDM)**: a still frame of the video, at a moment you choose.
 - **Accent color** (optional): picked from the main colors of that same frame.
 
-Comes as a graphical app (`video-wallpaper-gui`) and a command-line script
+![KDE Video Wallpaper Manager, Breeze Dark theme](docs/screenshot-dark.png)
+
+<details>
+<summary>Other themes</summary>
+
+| Breeze Light | Catppuccin Mocha |
+| --- | --- |
+| ![Breeze Light](docs/screenshot-light.png) | ![Catppuccin Mocha](docs/screenshot-catppuccin.png) |
+
+</details>
+
+Comes as a graphical app (`kde-video-wallpaper-manager`) and a command-line script
 (`set-video-wallpaper`) that the app uses underneath.
 
 ## Requirements
@@ -30,13 +41,13 @@ cd kde-video-wallpaper
 ./install.sh
 ```
 
-This symlinks both commands into `~/.local/bin` and adds **Video Wallpaper** to the
+This symlinks both commands into `~/.local/bin` and adds **KDE Video Wallpaper Manager** to the
 app launcher. Because they are symlinks, `git pull` updates the installed version.
 Remove it with `./install.sh --uninstall`.
 
 ## The app
 
-Run `video-wallpaper-gui` or open **Video Wallpaper** from the launcher.
+Run `kde-video-wallpaper-manager` or open **KDE Video Wallpaper Manager** from the launcher.
 
 1. Pick a video from the thumbnail grid (`~/Videos/Wallpapers` by default,
    or **Change folder…**).
@@ -80,6 +91,34 @@ playlists.
 
 The login screen step works with themes that read `background` from
 `theme.conf.user`, like Breeze. Themes that use other settings may ignore it.
+
+## Project structure
+
+```text
+kde_video_wallpaper_manager/
+├── bin/
+│   ├── set-video-wallpaper              # CLI script that applies everything
+│   └── kde-video-wallpaper-manager      # launcher for the app
+├── video_wallpaper/                     # the graphical app
+│   ├── app.py                           # entry point
+│   ├── config.py                        # paths and constants
+│   ├── media.py                         # frames, duration and names of videos (ffmpeg)
+│   ├── colors.py                        # main colors of a frame, vivid accent colors
+│   ├── plasma.py                        # reading and setting Plasma settings
+│   ├── jobs.py                          # running slow work off the UI thread
+│   └── ui/
+│       ├── window.py                    # main window: lays out and connects the sections
+│       ├── widgets.py                   # shared building blocks (section cards, hints)
+│       ├── chooser.py                   # section 1: video grid
+│       ├── login.py                     # section 2: login screen frame
+│       ├── accent.py                    # section 3: accent color
+│       └── apply.py                     # section 4: summary, Apply button and output
+├── docs/                                # screenshots used in this README
+├── install.sh                           # installs (or removes) the commands and launcher entry
+└── kde-video-wallpaper-manager.desktop  # application launcher entry
+```
+
+From the repository you can also run the app with `python3 -m video_wallpaper`.
 
 ## License
 

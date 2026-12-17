@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Install (or remove with --uninstall) KDE Video Wallpaper for the current user.
+# Install (or remove with --uninstall) KDE Video Wallpaper Manager for the current user.
 # The commands are symlinked, so a `git pull` in this folder updates them.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")" && pwd)"
 BIN="$HOME/.local/bin"
 APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-DESKTOP="$APPS/video-wallpaper.desktop"
+NAME=kde-video-wallpaper-manager
+DESKTOP="$APPS/$NAME.desktop"
+# Names used before the app was renamed; removed so no stale launcher is left behind
+OLD=("$BIN/video-wallpaper-gui" "$APPS/video-wallpaper.desktop")
 
 if [[ "${1:-}" == "--uninstall" ]]; then
-  rm -f "$BIN/set-video-wallpaper" "$BIN/video-wallpaper-gui" "$DESKTOP"
+  rm -f "$BIN/set-video-wallpaper" "$BIN/$NAME" "$DESKTOP" "${OLD[@]}"
   echo "Uninstalled."
   exit 0
 fi
@@ -28,8 +31,9 @@ fi
 
 mkdir -p "$BIN" "$APPS"
 ln -sfn "$REPO/bin/set-video-wallpaper" "$BIN/set-video-wallpaper"
-ln -sfn "$REPO/bin/video-wallpaper-gui" "$BIN/video-wallpaper-gui"
-sed "s|^Exec=.*|Exec=$BIN/video-wallpaper-gui|" "$REPO/video-wallpaper.desktop" > "$DESKTOP"
+rm -f "${OLD[@]}"
+ln -sfn "$REPO/bin/$NAME" "$BIN/$NAME"
+sed "s|^Exec=.*|Exec=$BIN/$NAME|" "$REPO/$NAME.desktop" > "$DESKTOP"
 command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" 2>/dev/null || true
 
-echo "Installed. Run 'video-wallpaper-gui' or find \"Video Wallpaper\" in the app launcher."
+echo "Installed. Run '$NAME' or find \"KDE Video Wallpaper Manager\" in the app launcher."

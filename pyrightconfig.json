@@ -1,5 +1,5 @@
 {
-  "include": ["video_wallpaper", "bin/kde-video-wallpaper-manager"],
+  "include": ["video_wallpaper", "bin/video-wallpaper-manager"],
   "typeCheckingMode": "standard",
   "pythonVersion": "3.11"
 }

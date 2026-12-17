@@ -5,7 +5,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-APP_NAME = "KDE Video Wallpaper Manager"
+APP_NAME = "Video Wallpaper Manager"
 
 
 def _videos_dir() -> Path:
@@ -23,7 +23,7 @@ _repo_script = Path(__file__).resolve().parent.parent / "bin" / "set-video-wallp
 SCRIPT = str(_repo_script) if _repo_script.exists() else (
     shutil.which("set-video-wallpaper") or "set-video-wallpaper")
 
-CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "kde-video-wallpaper-manager"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "video-wallpaper-manager"
 VIDEO_EXT = {".mp4", ".webm", ".mkv", ".mov", ".avi"}
 
 THUMB_W = 320       # thumbnail resolution (and largest display size)

@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# set-video-wallpaper: apply one video to the Plasma desktop and lock screen
+# (Smart Video Wallpaper Reborn) and use a frame of it as the SDDM login background.
+#
+# Usage: set-video-wallpaper [-t SECONDS] [-a COLOR] [--no-login] [VIDEO]
+#   VIDEO       path, or file name inside $WALLPAPER_DIR. Omit to pick from a list.
+#   -t SECONDS  timestamp of the frame used for the login screen (default 2)
+#   -a COLOR    also set the system accent color (e.g. '#926ee4')
+#   --no-login  skip the login screen step (no sudo needed)
+
+set -euo pipefail
+
+VIDEOS_DIR="$(xdg-user-dir VIDEOS 2>/dev/null || true)"
+[[ -n "$VIDEOS_DIR" && "$VIDEOS_DIR" != "$HOME" ]] || VIDEOS_DIR="$HOME/Videos"
+WALLPAPER_DIR="${WALLPAPER_DIR:-$VIDEOS_DIR/Wallpapers}"
+PLUGIN="luisbocanegra.smart.video.wallpaper.reborn"
+# Active SDDM theme (last Current= wins, like SDDM's own config order)
+SDDM_THEME="$(cat /usr/lib/sddm/sddm.conf.d/*.conf /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null \
+  | sed -n 's/^Current=//p' | tail -n1)"
+SDDM_THEME_DIR="${SDDM_THEME_DIR:-/usr/share/sddm/themes/${SDDM_THEME:-breeze}}"
+SDDM_IMG_DIR="/usr/share/wallpapers"
+FRAME_TIME=2
+DO_LOGIN=1
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -t) FRAME_TIME="$2"; shift 2 ;;
+    -a|--accent) ACCENT="$2"; shift 2 ;;
+    --no-login) DO_LOGIN=0; shift ;;
+    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) VIDEO="$1"; shift ;;
+  esac
+done
+
+for cmd in ffmpeg python3 kwriteconfig6 qdbus6; do
+  command -v "$cmd" >/dev/null || { echo "Missing dependency: $cmd" >&2; exit 1; }
+done
+
+# --- pick the video ---------------------------------------------------------
+if [[ -z "${VIDEO:-}" ]]; then
+  mapfile -t files < <(find "$WALLPAPER_DIR" -maxdepth 1 -type f \( -name '*.mp4' -o -name '*.webm' -o -name '*.mkv' \) | sort)
+  [[ ${#files[@]} -gt 0 ]] || { echo "No videos found in $WALLPAPER_DIR" >&2; exit 1; }
+  for i in "${!files[@]}"; do printf '%2d) %s\n' "$((i + 1))" "$(basename "${files[$i]}")"; done
+  read -rp "Choose a wallpaper: " n
+  [[ "$n" =~ ^[0-9]+$ && "$n" -ge 1 && "$n" -le ${#files[@]} ]] || { echo "Invalid choice" >&2; exit 1; }
+  VIDEO="${files[$((n - 1))]}"
+fi
+[[ -f "$VIDEO" ]] || VIDEO="$WALLPAPER_DIR/$VIDEO"
+[[ -f "$VIDEO" ]] || { echo "Video not found: $VIDEO" >&2; exit 1; }
+VIDEO="$(realpath "$VIDEO")"
+VIDEO_URL="file://$VIDEO"
+
+# One-entry playlist in the format the plugin expects
+VIDEO_URLS="$(python3 -I -c '
+import json, sys
+print(json.dumps([{"filename": sys.argv[1], "enabled": True, "duration": 0,
+                   "customDuration": 0, "playbackRate": 0, "loop": False}],
+                 separators=(",", ":")))' "$VIDEO_URL")"
+
+echo "Video: $VIDEO"
+
+# --- lock screen ------------------------------------------------------------
+echo "Setting lock screen..."
+kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin "$PLUGIN"
+for key in VideoUrls LastVideo; do
+  val="$VIDEO_URLS"; [[ $key == LastVideo ]] && val="$VIDEO_URL"
+  kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper \
+    --group "$PLUGIN" --group General --key "$key" "$val"
+done
+kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper \
+  --group "$PLUGIN" --group General --key LastVideoPosition 0
+
+# --- desktop (live, through the Plasma shell scripting API) -----------------
+echo "Setting desktop..."
+js_urls="${VIDEO_URLS//\\/\\\\}"; js_urls="${js_urls//\'/\\\'}"
+qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
+for (const d of desktops()) {
+  d.wallpaperPlugin = '$PLUGIN';
+  d.currentConfigGroup = ['Wallpaper', '$PLUGIN', 'General'];
+  d.writeConfig('VideoUrls', '$js_urls');
+  d.writeConfig('LastVideo', '$VIDEO_URL');
+  d.writeConfig('LastVideoPosition', '0');
+  d.reloadConfig();
+}" >/dev/null
+
+# --- accent color -----------------------------------------------------------
+if [[ -n "${ACCENT:-}" ]]; then
+  echo "Setting accent color $ACCENT..."
+  plasma-apply-colorscheme --accent-color "$ACCENT" >/dev/null
+fi
+
+# --- login screen (SDDM) ----------------------------------------------------
+if [[ $DO_LOGIN -eq 1 ]]; then
+  echo "Extracting frame at ${FRAME_TIME}s for the login screen..."
+  tmp="$(mktemp --suffix=.jpg)"
+  trap 'rm -f "$tmp"' EXIT
+  ffmpeg -v error -y -ss "$FRAME_TIME" -i "$VIDEO" -frames:v 1 -q:v 2 "$tmp"
+
+  dest="$SDDM_IMG_DIR/sddm-login-background.jpg"
+  conf="$SDDM_THEME_DIR/theme.conf.user"
+  echo "Installing login background (admin password needed)..."
+  # One elevated call = one password prompt. SUDO=pkexec gives a graphical prompt.
+  # Only type/background are changed, so other settings (e.g. showClock) are kept.
+  ${SUDO:-sudo} /usr/bin/bash -c '
+    set -e
+    install -Dm644 "$1" "$2"
+    kwriteconfig6 --file "$3" --group General --key type image
+    kwriteconfig6 --file "$3" --group General --key background "$2"
+  ' _ "$tmp" "$dest" "$conf"
+fi
+
+echo "Done."

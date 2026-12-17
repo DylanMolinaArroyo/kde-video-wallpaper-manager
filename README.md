@@ -49,8 +49,8 @@ sudo pacman -S ffmpeg pyside6 python-pillow
 ## Install
 
 ```bash
-git clone git@github.com:DylanMolinaArroyo/kde-video-wallpaper.git
-cd kde-video-wallpaper
+git clone https://github.com/DylanMolinaArroyo/kde-video-wallpaper-manager.git
+cd kde-video-wallpaper-manager
 ./install.sh
 ```
 
